@@ -60,49 +60,143 @@ I track my sleep every night, along with things that might affect it (working ou
 
 ## Photos
 
-[Photos of me collecting data go here.]
+![Me logging my sleep data](images/datalogging.jpeg)
 
 ## Diary
 
-| Date         | Note                                               |
-| ------------ | -------------------------------------------------- |
-| 2026-11-10 | finally made a py script to help me log my stats, hopefully daily commits from now |
-| 2026-11-14 | sleeplog evening |
+| Date       | Note                                                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-10 | finally made a py script to help me log my stats, hopefully daily commits from now                                                              |
+| 2026-11-14 | sleeplog evening                                                                                                                                |
 | 2026-11-20 | i am in egypt travelling and couldnt commit but have data offline, will fill in retrospectively ik its prohibited by the assingment but oh well |
-| 2026-11-23 | yesterday i was sick unfortunately so forgot to commit |
+| 2026-11-23 | yesterday i was sick unfortunately so forgot to commit                                                                                          |
 
 ## Reflection
 
-[Was the data collection useful? Did it work? Problems, missing data, outliers. Note: deep and REM sleep are estimates from my Apple Watch, not a medical measurement.]
+it is imo an interesting idea but I just don't have enough data to make any meaningful predictions, which is in my mind the main purpose of this tool.
 
-# Instructions for use
+## Instructions for use
 
-[How to install and run the program.]
+you need python 3 installed. sqlite3 and tkinter already come with python so you only have to install pandas and matplotlib:
 
-# How it works:
+pip install pandas matplotlib
+then open a terminal in the project folder (the one with the data folder in it, otherwise it cant find the csv) and run:
 
-[How the code works: loading, database, analysis, interface.]
+python gui.py
+the window has 3 tabs:
 
-# Findings
+1.: the My data tab shows every row from the database. you can search for one date, pick an alcohol level to only see those nights, or pick one of the sql reports from the dropdown.
 
-[What my data told me about each question.]
+2.: the Questions and charts tab has a button for each of my questions (plus a summary, day of the week and my sleep every night). each button shows a table and a chart under it. the Save all charts button saves every chart as a picture into the images folder, thats where the charts in this readme come from.
 
-# List of files in the project
+3.: the Add a row tab is a form for adding a new day. you can leave stuff empty if you didnt record it yet (like tonights sleep). it checks every value before saving and tells you whats wrong if something is off, like mood 9 or a date that already has a row. then it adds the row to the end of the csv and loads the database again.
 
-| Files            | Source        |
-| ---------------- | ------------- |
-| data/my_data.csv | Self recorded |
-| main.py          | Self written  |
+you can also run python database.py on its own, it just loads the database and prints all the sql reports in the terminal.
+
+## How it works:
+
+the app is 3 python files and the data goes through them like this:
+
+my_data.csv -> database.py -> sleep.db -> analysis.py -> gui.py
+the csv is the main copy of my data. every time the app starts it reads the csv again and fills the database from it.
+
+database.py reads the csv with pandas and checks every single value before it goes into the database. dates have to be real dates, times have to be real 24 hour times, alcohol has to be none, light or party, and every number has to be a whole number inside its limits (mood 1-5, sleep 0-900 mins etc). bedtime also cant be in the middle of the day (10:00 to 18:00), thats the check that found my two 12 hour time typos. if a value is wrong it prints a warning and leaves it empty. the rows you type into the app get checked by the same function so the rules are the same everywhere.
+
+missing values stay empty (NULL) and not 0, because 0 mins of sleep would drag all the averages down. sql AVG and pandas mean just skip the empty ones.
+
+it also works out 3 columns i dont record myself: the day of the week, time in bed (bedtime to wake time, +24 hours if i went to bed before midnight) and sleep efficiency (asleep / in bed). efficiency over 100% is impossible so then it leaves it empty and prints a warning, it did that for 11-12 and 11-16.
+
+the table has a type for every column (TEXT, INTEGER, REAL) and date is the primary key so there can only be one row per day.
+
+the sql queries are:
+
+1.: averages for each alcohol level (GROUP BY, AVG, COUNT, ORDER BY)
+
+2.: days i worked out (WHERE, ORDER BY)
+
+3.: my 5 longest sleeps (ORDER BY DESC, LIMIT 5)
+
+4.: overall averages, nights under 6 hours and rows with missing values
+
+5.: finding one date and filtering by alcohol level. these use ? placeholders so whatever you type in cant break the sql
+
+analysis.py loads the table into a pandas dataframe with read_sql_query. the main thing in there is group_table() which does a groupby and mean for each question, counts how many rows each average is from, and puts the groups in a normal order (monday to sunday, none light party) instead of alphabetical. for question 3 i need the sleep from the night before, but in my csv thats in the row above, so the code copies it down but only if the row above is actually the day before, otherwise a missing day would pair up the wrong nights. there are 6 charts and each chart function draws onto an axes you give it, so the same function works in the window and when saving to a png.
+
+gui.py is the tkinter window, a Notebook with 3 tabs. the tables go in a Treeview and the charts get drawn inside the window with FigureCanvasTkAgg (clear the axes, draw the new chart, redraw the canvas). bad input shows an error popup instead of crashing.
+
+![The My data tab](images/mainview.png)
+
+![The Questions and charts tab](images/chartsview.png)
+
+![The Add a row tab](images/adddataview.png)
+
+## Findings
+
+this is all from 17 rows (2026-11-10 to 2026-11-27) so take it with a grain of salt. on average i sleep 7.5 hours, my shortest night was 4.7 hours (11-20) and my longest 10.5 hours (11-14).
+
+![My sleep every night](images/sleep_over_time.png)
+
+![How long I usually sleep](images/sleep_hours.png)
+
+1. Do I get more deep sleep on nights after I work out?
+   day nights avg deep sleep avg total sleep
+   rest day 10 49 min 7.6 h
+   under 60 min 1 37 min 6.2 h
+   60+ min 3 54 min 7.8 h
+   not really. on my 4 workout days i got 50 mins of deep sleep on average, which is basically the same as rest days (49). two of the workout nights had some of my best deep sleep (62 and 60 mins) and the other two some of my worst (37 and 41), but on those two i went to bed really late (03:38 and 02:57) and slept less than 6.5 hours, so imo deep sleep has more to do with how long i sleep than with working out. only 4 workouts tho so i cant really say anything about longer workouts.
+
+![Q1 chart](images/q1_workout.png)
+
+2. How does alcohol affect how long and how well I sleep?
+   alcohol nights avg sleep avg deep avg REM
+   none 10 7.6 h 53 min 72 min
+   light 6 7.3 h 50 min 68 min
+   on light nights i slept about 15 mins less and had about 3 mins less deep and 3-4 mins less REM, which is tiny. i never had a party night so i have no idea what a proper night out does. some of the light nights were also when i was travelling in egypt so it could just as well be the travelling.
+
+![Q2 chart](images/q2_alcohol.png)
+
+3. Does more sleep mean a better mood and more energy the next day?
+   energy next day days sleep the night before deep REM
+   1 3 6.7 h 34 min 49 min
+   2 4 6.7 h 53 min 62 min
+   3 4 7.5 h 57 min 76 min
+   4 3 9.6 h 65 min 90 min
+   for energy yes, this is the clearest thing in my data. the more i slept the night before the more energy i had, and the same goes for deep and REM. on my energy 4 days i had slept almost 3 hours more than on my energy 1 days.
+
+for mood no. my mood was a 4 on 11 of the 15 days i rated it, and before mood 2 days i slept about the same as before mood 4 days (7.6 vs 7.5 hours), so i guess my mood depends on other stuff more than sleep.
+
+![Q3 chart](images/q3_mood_energy.png)
+
+day of the week
+saturday nights i slept the most (8.8 h on average) and friday nights the least (6.2 h). thursday was my lowest energy day (1.7). theres only 1 to 3 rows for each day though so this could be pure chance.
+
+![Day of the week chart](images/day_of_week.png)
+
+limits
+17 rows isnt a lot and some groups are tiny (4 workout days, 6 light nights, 0 party nights). this only shows what goes together and not what causes what, like maybe i just sleep longer on days im less busy anyway. deep and REM are apple watch estimates, and some values were filled in late (see the diary).
+
+| Files                  | What it is                                                     | Source        |
+| ---------------------- | -------------------------------------------------------------- | ------------- |
+| data/my_data.csv       | my sleep data, recorded by hand every day                      | Self recorded |
+| database.py            | reads, checks and cleans the csv into sqlite + the sql queries | self written  |
+| analysis.py            | pandas analysis and the matplotlib charts                      | self written  |
+| gui.py                 | the tkinter window, run this one                               | self written  |
+| images/\*.png (charts) | charts saved by the app with the Save all charts button        | code          |
+| images/ (photos)       | photos of me collecting data                                   | My photos     |
+| README.md              | this file                                                      | Self written  |
+| .gitignore             | stops git from uploading the database and cache files          | claude        |
 
 # References
 
-- [Item 1]
+- tkinter playlist on youtube
+- mosh hamedani's Python for developers course
+- claude for consulting
 
 # What I am most proud of in the assignment
 
-the custom ios shortcut that sends the health data recorded from my watch to Docker on my laptop, which claude can read and I can then make educated guesses about my life that way with claude's broad insight. 
+the custom ios shortcut that sends the health data recorded from my watch to Docker on my laptop, which claude can read and I can then make educated guesses about my life that way with claude's broad insight.
 
-unfortunately i can't read so I figured too late that I can't use a tool like that for this assignment AND the script which was supposed to send the commits to github was broken for the first 10 days of the assignment which i didnt even notice which caused me to lose a bunch of data and therefore marks for the assignment. but the tool works most of the time so still pretty cool. 
+unfortunately i can't read so I figured too late that I can't use a tool like that for this assignment AND the script which was supposed to send the commits to github was broken for the first 10 days of the assignment which i didnt even notice which caused me to lose a bunch of data and therefore marks for the assignment. but the tool works most of the time so still pretty cool.
 
 # What I learned
 
